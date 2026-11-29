@@ -1,0 +1,826 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>KR AI PSX Portal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow working column. Inputs on top, verdict first, evidence (charts, reasons) below. */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --fg: #12171e; --muted: #566170; --line: #dde2e8;
+  --accent: #1b5cf0; --accent-fg: #ffffff;
+  --buy: #0c7d48; --sell: #c0332a; --hold: #a86a0a;
+  --buy-bg: #e1f4ea; --sell-bg: #fbe6e4; --hold-bg: #faefd9;
+  --c-sma20: #d97f00; --c-sma50: #7447d8;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1217; --surface: #161b22; --fg: #e7eaef; --muted: #98a3b1; --line: #29313b;
+    --accent: #7399ff; --accent-fg: #0b1220;
+    --buy: #3ecf8e; --sell: #ff7b6f; --hold: #e8b24a;
+    --buy-bg: #11321f; --sell-bg: #3a1b18; --hold-bg: #382a10;
+    --c-sma20: #f0a93a; --c-sma50: #a98cff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1217; --surface: #161b22; --fg: #e7eaef; --muted: #98a3b1; --line: #29313b;
+  --accent: #7399ff; --accent-fg: #0b1220;
+  --buy: #3ecf8e; --sell: #ff7b6f; --hold: #e8b24a;
+  --buy-bg: #11321f; --sell-bg: #3a1b18; --hold-bg: #382a10;
+  --c-sma20: #f0a93a; --c-sma50: #a98cff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 40px;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.15; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 10px; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 62ch; margin-top: 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 160px; }
+label, .lab { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+input[type="text"], select, textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 9px 10px; width: 100%; min-width: 0;
+}
+textarea { min-height: 130px; resize: vertical; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.85rem; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, .filebtn:focus-within {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button, .filebtn {
+  font: inherit; font-weight: 600; font-size: 0.9rem; border-radius: 6px; padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+}
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.filebtn { position: relative; display: inline-block; }
+.hint { font-size: 0.82rem; color: var(--muted); }
+.hint a { color: var(--accent); }
+.err { color: var(--sell); font-weight: 500; font-size: 0.9rem; }
+.note { background: var(--hold-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 0.85rem; }
+
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+.sig { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; letter-spacing: 0.02em; line-height: 1; padding: 16px 22px; border-radius: 8px; text-align: center; min-width: 150px; }
+.sig.buy { background: var(--buy-bg); color: var(--buy); }
+.sig.sell { background: var(--sell-bg); color: var(--sell); }
+.sig.hold { background: var(--hold-bg); color: var(--hold); }
+.vmeta { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.vtitle { font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; }
+.vtitle b { font-weight: 700; }
+.meter { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--sell), var(--hold) 50%, var(--buy)); opacity: 0.85; }
+.meter i { position: absolute; top: -4px; width: 4px; height: 18px; background: var(--fg); border-radius: 2px; transform: translateX(-2px); }
+.scale { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); min-width: 0; }
+.stat .v { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 0.78rem; color: var(--muted); }
+
+.chartbox { overflow-x: auto; }
+.chartbox svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.ax { fill: var(--muted); font: 13px var(--font-body); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+.legend span::before { content: ''; display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--k); border-radius: 2px; }
+
+ul.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ul.reasons li { display: grid; grid-template-columns: 86px 1fr; gap: 12px; align-items: baseline; }
+.tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 4px; padding: 3px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.tag.up { background: var(--buy-bg); color: var(--buy); }
+.tag.dn { background: var(--sell-bg); color: var(--sell); }
+.tag.fl { background: var(--hold-bg); color: var(--hold); }
+.foot { font-size: 0.8rem; color: var(--muted); max-width: 70ch; }
+@media (max-width: 560px) {
+  .verdict { grid-template-columns: 1fr; }
+  .sig { font-size: 2.2rem; }
+  ul.reasons li { grid-template-columns: 1fr; gap: 4px; }
+  ul.reasons .tag { justify-self: start; }
+}
+@media (prefers-reduced-motion: no-preference) { .meter i { transition: left 0.3s ease; } }
+
+/* stock finder */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { font-size: 0.82rem; padding: 6px 12px; border-radius: 999px; background: var(--bg); font-weight: 500; }
+.chip small { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: 0.85; }
+.chk { display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 0.85rem; font-weight: 500; color: var(--fg); }
+.count { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tablebox { overflow: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 460px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.86rem; min-width: 640px; }
+th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; z-index: 1; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.symbtn { padding: 3px 9px; font-size: 0.82rem; border-radius: 5px; font-family: var(--font-display); }
+.tg { display: inline-block; font-size: 0.66rem; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); margin: 0 4px 2px 0; white-space: nowrap; }
+td small.up { display: block; color: var(--buy); }
+td small.dn { display: block; color: var(--sell); }
+.fl { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 22px; }
+details.refresh { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.refresh summary { cursor: pointer; font-weight: 600; }
+details.refresh .form { margin-top: 12px; }
+.secgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 8px; }
+.secrow { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 2px 8px; align-items: center; }
+.secrow .code { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.8rem; }
+.secrow .eg { grid-column: 2; font-size: 0.72rem; color: var(--muted); }
+.secrow input { padding: 6px 8px; font-size: 0.85rem; }
+.ok { color: var(--buy); font-weight: 500; font-size: 0.9rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>KR AI PSX Portal</h1>
+    <p class="lede">Paste the daily closing prices of any PSX stock and get a Buy, Hold or Sell reading from the 50-day trend, MACD and RSI. It runs inside this page. Nothing is sent or saved anywhere, and there is nothing to pay.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="fs-h">
+    <h2 id="fs-h">Find a stock</h2>
+    <div class="form">
+      <p class="hint" id="fmeta"></p>
+      <div class="row">
+        <div class="field">
+          <label for="fq">Symbol</label>
+          <input type="text" id="fq" placeholder="e.g. HUBC" maxlength="12" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="fsec">Sector</label>
+          <select id="fsec"></select>
+        </div>
+        <div class="field">
+          <label for="fsize">Company size</label>
+          <select id="fsize">
+            <option value="*">All sizes</option>
+            <option value="large">Large (Rs 100B and above)</option>
+            <option value="mid">Mid (Rs 10B to 100B)</option>
+            <option value="small">Small (Rs 1B to 10B)</option>
+            <option value="micro">Micro (under Rs 1B)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fsort">Sort by</label>
+          <select id="fsort">
+            <option value="mcap">Market cap, largest first</option>
+            <option value="sym">Symbol, A to Z</option>
+            <option value="pe">P/E, lowest first</option>
+            <option value="dy">Dividend yield, highest first</option>
+            <option value="chg">Today's change, highest first</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <div class="lab" id="fidx-l">Index (a stock must be in every index you pick)</div>
+        <div class="chips" id="fidx" role="group" aria-labelledby="fidx-l"></div>
+      </div>
+      <label class="chk" for="fhide"><input type="checkbox" id="fhide" checked> Hide stocks with no market cap (not trading)</label>
+      <div class="count" id="fcount" aria-live="polite"></div>
+      <div class="tablebox">
+        <table id="ftab">
+          <thead><tr><th>Symbol</th><th>Sector</th><th>Index</th><th class="n">Market cap (Rs)</th><th class="n">P/E</th><th class="n">Dividend yield</th><th class="n">Price (Rs)</th></tr></thead>
+          <tbody id="fbody"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="fnote" aria-live="polite"></p>
+    </div>
+    <details class="refresh">
+      <summary>Refresh the list from PSX</summary>
+      <div class="form">
+        <p class="hint">1. Open the <a href="https://dps.psx.com.pk/screener" target="_blank" rel="noopener">PSX Stock Screener</a>. 2. Select the whole table, from the SYMBOL heading down to the last row, and copy it. 3. Paste it here and press Build filters. Do this again whenever PSX re-composes an index.</p>
+        <div class="field">
+          <label for="fpaste">Screener table</label>
+          <textarea id="fpaste" spellcheck="false" placeholder="SYMBOL&#9;SECTOR&#9;LISTED IN&#9;MARKET CAP&#10;ABL&#9;COMMERCIAL BANKS&#9;ALLSHR, KSE100&#9;193.2B&#10;..."></textarea>
+        </div>
+        <div class="btns">
+          <button class="primary" id="fbuild" type="button">Build filters</button>
+          <button id="freset" type="button">Back to sample</button>
+        </div>
+        <p class="err" id="ferr" role="alert" hidden></p>
+        <p class="ok" id="fok" hidden></p>
+        <div id="fsecedit" hidden></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel" id="inpanel" aria-labelledby="in-h">
+    <h2 id="in-h">Closing prices</h2>
+    <div class="form">
+      <div class="row">
+        <div class="field">
+          <label for="sym">Stock symbol</label>
+          <input type="text" id="sym" value="SAMPLE" maxlength="12" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="order">Order of prices</label>
+          <select id="order">
+            <option value="oldest">Oldest first</option>
+            <option value="newest">Newest first</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="data">One close per line, or CSV with date and close columns (at least 35 days, 60+ is better)</label>
+        <textarea id="data" spellcheck="false" placeholder="2026-09-01,412.50&#10;2026-09-02,415.10&#10;..."></textarea>
+      </div>
+      <div class="btns">
+        <button class="primary" id="go" type="button">Get signal</button>
+        <label class="filebtn" for="file">Upload CSV<input type="file" id="file" accept=".csv,.txt,text/csv,text/plain"></label>
+        <button id="ex" type="button">Load example</button>
+        <button id="clr" type="button">Clear</button>
+      </div>
+      <p class="hint">Where to get prices: the history download on the <a href="https://dps.psx.com.pk" target="_blank" rel="noopener">PSX Data Portal</a>, your broker app, or any chart site that exports CSV. If the file has a header row with a Close column, that column is used.</p>
+      <p class="err" id="err" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <div class="note" id="exnote" hidden>This is made-up example data so you can see how the tool works. Replace it with real prices before relying on the result.</div>
+
+  <div id="out" hidden>
+    <div class="wrap" style="gap:20px">
+      <section class="panel verdict" aria-live="polite">
+        <div class="sig" id="sig">HOLD</div>
+        <div class="vmeta">
+          <div class="vtitle" id="vtitle"></div>
+          <div>
+            <div class="meter" role="img" aria-label="Signal strength meter"><i id="mk"></i></div>
+            <div class="scale"><span>Strong sell</span><span>Hold</span><span>Strong buy</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="stats" id="stats"></div>
+
+      <section class="panel">
+        <h2>Why this signal</h2>
+        <ul class="reasons" id="reasons"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Price and moving averages</h2>
+        <div class="legend"><span style="--k:var(--fg)">Close</span><span style="--k:var(--c-sma20)">20-day average</span><span style="--k:var(--c-sma50)">50-day average</span></div>
+        <div class="chartbox" id="pc"></div>
+      </section>
+
+      <section class="panel">
+        <h2>RSI (14 days)</h2>
+        <div class="chartbox" id="rc"></div>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot">The score adds up trend, momentum and overbought or oversold readings from past prices only. It cannot see news, results, dividends or what the market does tomorrow. This is a study aid and not investment advice. Check the live price on PSX or your broker before you trade, and never risk money you cannot afford to lose.</p>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'psx-signal-desk-v1';
+  var isExample = false;
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(v, d) { return v.toLocaleString('en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+  function num(s) {
+    if (s == null) return NaN;
+    var t = String(s).replace(/,/g, '').replace(/^rs\.?\s*/i, '').trim();
+    return t === '' ? NaN : Number(t);
+  }
+
+  /* ---------- example data (seeded, so it is the same every time) ---------- */
+  function seeded(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function exampleCsv() {
+    var r = seeded(2611), p = 412, d = new Date(2026, 5, 1), lines = ['date,close'], n = 0;
+    while (n < 130) {
+      d.setDate(d.getDate() + 1);
+      var wd = d.getDay();
+      if (wd === 0 || wd === 6) continue;
+      var drift = n < 60 ? -0.004 : (n < 100 ? 0.006 : -0.003);
+      p *= 1 + drift + (r() - 0.5) * 0.028;
+      lines.push(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ',' + p.toFixed(2));
+      n++;
+    }
+    return lines.join('\n');
+  }
+
+  /* ---------- parsing ---------- */
+  function parse(text, order) {
+    var lines = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!lines.length) return { err: 'Paste some closing prices first.' };
+    var split = function (l) {
+      return l.replace(/"([^"]*)"/g, function (m, a) { return a.replace(/,/g, ''); }).split(/[,;\t]/).map(function (s) { return s.trim(); });
+    };
+    var cells = lines.map(split);
+    var idx = -1;
+    var first = cells[0];
+    var isHeader = first.every(function (c) { return isNaN(num(c)); }) && first.some(function (c) { return /[a-z]/i.test(c); }) && !first.some(function (c) { return /^\d{4}-\d{2}-\d{2}/.test(c); });
+    if (isHeader) {
+      var heads = first.map(function (s) { return s.toLowerCase(); });
+      idx = heads.findIndex(function (h) { return /^(close|closing|price|ltp|last|adj)/.test(h); });
+      cells.shift();
+    }
+    if (!cells.length) return { err: 'No price rows found under the header.' };
+    if (idx < 0) {
+      var n = cells[0].length;
+      idx = n === 1 ? 0 : (n === 2 ? 1 : (n >= 5 ? 4 : n - 1));
+    }
+    var rows = [], bad = 0;
+    cells.forEach(function (row) {
+      var close = num(row[idx]);
+      if (!(close > 0)) { bad++; return; }
+      var dstr = null, dms = null;
+      row.forEach(function (c, i) {
+        if (i === idx || dstr || !/\d/.test(c) || !isNaN(num(c))) return;
+        var t = Date.parse(c);
+        if (!isNaN(t)) { dstr = c.slice(0, 12); dms = t; }
+      });
+      rows.push({ close: close, dstr: dstr, dms: dms });
+    });
+    if (!rows.length) return { err: 'Could not read any prices. Use one number per line, or a CSV with a Close column.' };
+    var allDated = rows.every(function (r) { return r.dms != null; });
+    if (allDated) rows.sort(function (a, b) { return a.dms - b.dms; });
+    else if (order === 'newest') rows.reverse();
+    return { closes: rows.map(function (r) { return r.close; }), dates: allDated ? rows.map(function (r) { return r.dstr; }) : null, bad: bad };
+  }
+
+  /* ---------- indicators ---------- */
+  function sma(a, n) {
+    var o = new Array(a.length).fill(null), s = 0;
+    for (var i = 0; i < a.length; i++) {
+      s += a[i]; if (i >= n) s -= a[i - n];
+      if (i >= n - 1) o[i] = s / n;
+    }
+    return o;
+  }
+  function ema(a, n) {
+    var o = new Array(a.length).fill(null);
+    if (a.length < n) return o;
+    var e = a.slice(0, n).reduce(function (x, y) { return x + y; }, 0) / n, k = 2 / (n + 1);
+    o[n - 1] = e;
+    for (var i = n; i < a.length; i++) { e = a[i] * k + e * (1 - k); o[i] = e; }
+    return o;
+  }
+  function rsi(a, n) {
+    var o = new Array(a.length).fill(null);
+    if (a.length <= n) return o;
+    var g = 0, l = 0, i, d;
+    for (i = 1; i <= n; i++) { d = a[i] - a[i - 1]; if (d >= 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    o[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    for (i = n + 1; i < a.length; i++) {
+      d = a[i] - a[i - 1];
+      g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
+      l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
+      o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return o;
+  }
+  function macd(a) {
+    var e12 = ema(a, 12), e26 = ema(a, 26);
+    var line = a.map(function (_, i) { return e26[i] == null ? null : e12[i] - e26[i]; });
+    var first = line.findIndex(function (v) { return v != null; });
+    var sg = ema(line.slice(first), 9), sig = new Array(a.length).fill(null);
+    sg.forEach(function (v, i) { sig[first + i] = v; });
+    return { line: line, sig: sig };
+  }
+
+  /* ---------- judgement ---------- */
+  function judge(c, s20, s50, r, m) {
+    var n = c.length - 1, price = c[n], score = 0, why = [];
+    function add(pts, text) { score += pts; why.push({ pts: pts, text: text }); }
+
+    if (s50[n] != null) {
+      if (price > s50[n]) add(1, 'The price (Rs ' + fmt(price) + ') is above its 50-day average (Rs ' + fmt(s50[n]) + '). The medium-term trend is up.');
+      else add(-1, 'The price (Rs ' + fmt(price) + ') is below its 50-day average (Rs ' + fmt(s50[n]) + '). The medium-term trend is down.');
+      if (s20[n] > s50[n]) add(1, 'The 20-day average is above the 50-day average. Recent prices are stronger than the longer run.');
+      else add(-1, 'The 20-day average is below the 50-day average. Recent prices are weaker than the longer run.');
+    } else {
+      if (price > s20[n]) add(1, 'The price is above its 20-day average. Short-term trend is up. (Fewer than 50 days of data, so the 50-day average is skipped.)');
+      else add(-1, 'The price is below its 20-day average. Short-term trend is down. (Fewer than 50 days of data, so the 50-day average is skipped.)');
+    }
+    var hist = m.line[n] - m.sig[n];
+    if (hist > 0) add(1, 'MACD is above its signal line (gap ' + fmt(hist, 2) + '). Momentum is building upward.');
+    else add(-1, 'MACD is below its signal line (gap ' + fmt(hist, 2) + '). Momentum is fading or turning down.');
+
+    var rv = r[n];
+    if (rv < 30) add(2, 'RSI is ' + fmt(rv, 1) + ', below 30. The stock looks oversold and a bounce is more likely.');
+    else if (rv < 45) add(1, 'RSI is ' + fmt(rv, 1) + '. Selling pressure has cooled and there is room to rise.');
+    else if (rv > 70) add(-2, 'RSI is ' + fmt(rv, 1) + ', above 70. The stock looks overbought and a pullback is more likely.');
+    else if (rv > 60) add(-1, 'RSI is ' + fmt(rv, 1) + '. It is getting stretched on the upside.');
+    else add(0, 'RSI is ' + fmt(rv, 1) + ', in the neutral 45 to 60 zone. It adds no push either way.');
+
+    var label = score >= 2 ? 'BUY' : (score <= -2 ? 'SELL' : 'HOLD');
+    return { score: score, label: label, why: why, hist: hist, rsi: rv };
+  }
+
+  /* ---------- charts (one scale per chart) ---------- */
+  function line(arr, off, x, y) {
+    var d = '', pen = false;
+    for (var i = off; i < arr.length; i++) {
+      if (arr[i] == null) { pen = false; continue; }
+      d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(arr[i]).toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+  function priceChart(c, dates, s20, s50) {
+    var N = Math.min(c.length, 120), off = c.length - N, W = 720, H = 280, L = 62, R = 14, T = 12, B = 30, i;
+    var vals = [];
+    for (i = off; i < c.length; i++) { vals.push(c[i]); if (s20[i] != null) vals.push(s20[i]); if (s50[i] != null) vals.push(s50[i]); }
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pd = (hi - lo) * 0.06 || 1;
+    lo -= pd; hi += pd;
+    var x = function (i) { return L + (i - off) * (W - L - R) / Math.max(N - 1, 1); };
+    var y = function (v) { return T + (hi - v) * (H - T - B) / (hi - lo); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Price chart with 20 and 50 day averages">';
+    for (var k = 0; k <= 4; k++) {
+      var v = lo + (hi - lo) * k / 4, yy = y(v).toFixed(1);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"/>';
+      s += '<text class="ax" x="' + (L - 8) + '" y="' + (+yy + 4) + '" text-anchor="end">' + fmt(v, hi - lo > 20 ? 0 : 1) + '</text>';
+    }
+    s += '<path d="' + line(s50, off, x, y) + '" fill="none" stroke="var(--c-sma50)" stroke-width="2"/>';
+    s += '<path d="' + line(s20, off, x, y) + '" fill="none" stroke="var(--c-sma20)" stroke-width="2"/>';
+    s += '<path d="' + line(c, off, x, y) + '" fill="none" stroke="var(--fg)" stroke-width="2.2" stroke-linejoin="round"/>';
+    var last = c.length - 1;
+    s += '<circle cx="' + x(last).toFixed(1) + '" cy="' + y(c[last]).toFixed(1) + '" r="4.5" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>';
+    var l1 = dates ? esc(dates[off]) : (N - 1) + ' days ago', l2 = dates ? esc(dates[last]) : 'latest';
+    s += '<text class="ax" x="' + L + '" y="' + (H - 8) + '">' + l1 + '</text>';
+    s += '<text class="ax" x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end">' + l2 + '</text></svg>';
+    return s;
+  }
+  function rsiChart(r) {
+    var N = Math.min(r.length, 120), off = r.length - N, W = 720, H = 150, L = 62, R = 14, T = 10, B = 10;
+    var x = function (i) { return L + (i - off) * (W - L - R) / Math.max(N - 1, 1); };
+    var y = function (v) { return T + (100 - v) * (H - T - B) / 100; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="RSI chart">';
+    s += '<rect x="' + L + '" y="' + y(100).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y(70) - y(100)).toFixed(1) + '" fill="var(--sell-bg)"/>';
+    s += '<rect x="' + L + '" y="' + y(30).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y(0) - y(30)).toFixed(1) + '" fill="var(--buy-bg)"/>';
+    [30, 50, 70].forEach(function (v) {
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="var(--line)"/>';
+      s += '<text class="ax" x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + '</text>';
+    });
+    s += '<path d="' + line(r, off, x, y) + '" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>';
+    var last = r.length - 1;
+    s += '<circle cx="' + x(last).toFixed(1) + '" cy="' + y(r[last]).toFixed(1) + '" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></svg>';
+    return s;
+  }
+
+  /* ---------- render ---------- */
+  function showErr(msg) { var e = $('err'); e.textContent = msg || ''; e.hidden = !msg; }
+
+  function analyze() {
+    showErr('');
+    var sym = ($('sym').value || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '').slice(0, 12) || 'THIS STOCK';
+    var p = parse($('data').value, $('order').value);
+    if (p.err) { showErr(p.err); return; }
+    var c = p.closes;
+    if (c.length < 35) { showErr('Found ' + c.length + ' prices. At least 35 daily closes are needed for MACD. Add more history.'); return; }
+    if (p.bad) showErr(p.bad + ' line(s) could not be read as prices and were skipped.');
+
+    var s20 = sma(c, 20), s50 = sma(c, 50), r = rsi(c, 14), m = macd(c), n = c.length - 1;
+    var j = judge(c, s20, s50, r, m);
+
+    var sig = $('sig');
+    sig.textContent = j.label;
+    sig.className = 'sig ' + j.label.toLowerCase();
+    var word = j.score >= 4 ? 'Strong buy reading' : j.score >= 2 ? 'Buy reading' : j.score <= -4 ? 'Strong sell reading' : j.score <= -2 ? 'Sell reading' : 'Mixed readings, so hold';
+    $('vtitle').innerHTML = '<b>' + esc(sym) + '</b>: ' + word + ' (score ' + (j.score > 0 ? '+' : '') + j.score + ' of 5)';
+    $('mk').style.left = (Math.max(-5, Math.min(5, j.score)) + 5) / 10 * 100 + '%';
+
+    var chg = n > 0 ? (c[n] / c[n - 1] - 1) * 100 : 0;
+    var stats = [
+      ['Last close', 'Rs ' + fmt(c[n]), (chg >= 0 ? '+' : '') + fmt(chg) + '% on the day'],
+      ['RSI (14)', fmt(j.rsi, 1), j.rsi < 30 ? 'Oversold' : j.rsi > 70 ? 'Overbought' : 'Neutral range'],
+      ['MACD gap', (j.hist >= 0 ? '+' : '') + fmt(j.hist, 2), j.hist >= 0 ? 'Above signal line' : 'Below signal line'],
+      ['20-day average', s20[n] == null ? 'n/a' : 'Rs ' + fmt(s20[n]), 'Short trend'],
+      ['50-day average', s50[n] == null ? 'n/a' : 'Rs ' + fmt(s50[n]), s50[n] == null ? 'Needs 50 days' : 'Medium trend']
+    ];
+    $('stats').innerHTML = stats.map(function (t) {
+      return '<div class="stat"><div class="lab">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="s">' + esc(t[2]) + '</div></div>';
+    }).join('');
+
+    var ul = $('reasons');
+    ul.innerHTML = '';
+    j.why.forEach(function (w) {
+      var li = document.createElement('li'), tag = document.createElement('span'), tx = document.createElement('span');
+      tag.className = 'tag ' + (w.pts > 0 ? 'up' : w.pts < 0 ? 'dn' : 'fl');
+      tag.textContent = (w.pts > 0 ? 'Bullish +' + w.pts : w.pts < 0 ? 'Bearish ' + w.pts : 'Neutral 0');
+      tx.textContent = w.text;
+      li.appendChild(tag); li.appendChild(tx); ul.appendChild(li);
+    });
+
+    $('pc').innerHTML = priceChart(c, p.dates, s20, s50);
+    $('rc').innerHTML = rsiChart(r);
+    $('out').hidden = false;
+    $('exnote').hidden = !isExample;
+
+    if (!isExample) {
+      try { localStorage.setItem(KEY, JSON.stringify({ sym: $('sym').value, order: $('order').value, data: $('data').value.slice(0, 200000) })); } catch (e) {}
+    }
+  }
+
+  function loadExample() {
+    isExample = true;
+    $('sym').value = 'SAMPLE';
+    $('order').value = 'oldest';
+    $('data').value = exampleCsv();
+    analyze();
+  }
+
+  /* ---------- stock finder ---------- */
+  var SKEY = 'psx-screener-v1', NKEY = 'psx-sector-names-v1';
+  var SECTOR_DEFAULT = {
+    '0801': 'Automobile Assembler', '0802': 'Automobile Parts & Accessories', '0803': 'Cable & Electrical Goods',
+    '0804': 'Cement', '0805': 'Chemical', '0806': 'Close-End Mutual Fund', '0807': 'Commercial Banks',
+    '0808': 'Engineering', '0809': 'Fertilizer', '0810': 'Food & Personal Care', '0811': 'Glass & Ceramics',
+    '0812': 'Insurance', '0813': 'Inv. Banks / Securities', '0814': 'Jute', '0815': 'Leasing Companies',
+    '0816': 'Leather & Tanneries', '0818': 'Miscellaneous', '0819': 'Modarabas', '0820': 'Oil & Gas Exploration',
+    '0821': 'Oil & Gas Marketing', '0822': 'Paper, Board & Packaging', '0823': 'Pharmaceuticals',
+    '0824': 'Power Generation & Distribution', '0825': 'Refinery', '0826': 'Sugar & Allied',
+    '0827': 'Synthetic & Rayon', '0828': 'Technology & Communication', '0829': 'Textile Composite',
+    '0830': 'Textile Spinning', '0831': 'Textile Weaving', '0832': 'Tobacco', '0833': 'Transport',
+    '0834': 'Vanaspati & Allied', '0835': 'Woollen', '0836': 'REIT', '0837': 'Exchange Traded Funds',
+    '0838': 'Property', '0839': 'Apparel'
+  };
+  var IDX_NAMES = { KMIALLSHR: 'KMI All Shares', KSE100: 'KSE-100', KSE30: 'KSE-30', KMI30: 'KMI-30', ALLSHR: 'All Shares', KSE100PR: 'KSE-100 PR', PSXDIV20: 'PSX Div 20', MII30: 'MII-30' };
+  var MAIN = ['KMIALLSHR', 'KSE100', 'KSE30', 'KMI30', 'ALLSHR'];
+  var TAGS = [['KMIALLSHR', 'KMI'], ['KSE100', 'KSE-100'], ['KSE30', 'KSE-30'], ['KMI30', 'KMI-30']];
+
+  function parseMcap(s) {
+    var m = String(s == null ? '' : s).replace(/,/g, '').trim().match(/^([\d.]+)\s*([KMBT]?)$/i);
+    if (!m) return 0;
+    var u = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[(m[2] || '').toUpperCase()] || 1;
+    return parseFloat(m[1]) * u;
+  }
+  function pnum(s) {
+    if (s == null) return null;
+    var t = String(s).replace(/[,%\s]/g, '');
+    if (t === '' || t === '-') return null;
+    var v = Number(t);
+    return isNaN(v) ? null : v;
+  }
+  function mk(a) {
+    return { sym: a[0], flags: '', sector: a[1], idx: a[2].split(','), mcap: parseMcap(a[3]), price: a[4], chg: a[5], pe: a[6], dy: a[7] };
+  }
+  /* Sample: a few rows read from the PSX screener on 25 Nov 2026, for demonstration only. */
+  var SAMPLE = [
+    ['ABL', '0807', 'ALLSHR,KSE100,KSE100PR', '193.2B', 168.75, 0.28, 5.8, 9.0],
+    ['ABOT', '0823', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '90.5B', null, null, 10.57, 4.06],
+    ['ACPL', '0804', 'ALLSHR,KMIALLSHR', '33.2B', null, null, 9.06, 0.2],
+    ['AGP', '0823', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '42.7B', null, null, 19.92, 3.88],
+    ['AICL', '0812', 'ALLSHR,JSMFI,KSE100,KSE100PR', '32.5B', null, null, 6.32, 6.25],
+    ['AIRLINK', '0828', 'ALLSHR,KMI30,KMIALLSHR,KSE100,KSE100PR', '45.4B', null, null, 12.74, 1.27],
+    ['AKBL', '0807', 'ALLSHR,JSMFI,KSE100,KSE100PR', '153.7B', null, null, 6.09, 7.28],
+    ['ATRL', '0825', 'ALLSHR,JSMFI,KMI30,KMIALLSHR,KSE100,KSE100PR,KSE30,MII30,MZNPI', '118.6B', 1112.07, 1.96, null, null],
+    ['HMB', '0807', 'ALLSHR,KSE100,KSE100PR,PSXDIV20', '99.2B', null, null, 5.21, 12.3],
+    ['HUBC', '0824', 'ALLSHR,KMI30,KMIALLSHR,KSE100,KSE100PR,KSE30,MII30,MZNPI,NBPPGI,NITPGI,PSXDIV20,UPP9', '244.3B', null, null, 9.98, 8.57],
+    ['ILP', '0829', 'ACI,ALLSHR,KMIALLSHR,KSE100,KSE100PR,MII30', '127.6B', null, null, 8.72, 4.12],
+    ['IMAGE', '0839', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '5.5B', null, null, 10.07, 3.85],
+    ['SRVI', '0816', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR,MII30', '79.0B', 168.16, -1.46, 9.79, 9.76],
+    ['SSGC', '0821', 'ALLSHR,KMI30,KMIALLSHR,KSE100,KSE100PR', '19.8B', 22.53, 0.04, null, 2.54],
+    ['SSOM', '0834', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '2.2B', 387.19, 0.49, 5.46, 1.09],
+    ['STYLERS', '0839', 'ALLSHR,KMIALLSHR', '22.0B', 45.03, 2.04, 16.8, 2.5],
+    ['SYS', '0828', 'ALLSHR,KMI30,KMIALLSHR,KSE100,KSE100PR,KSE30,MII30,NBPPGI,UPP9', '168.6B', 110.15, -0.36, 23.59, 1.68],
+    ['TGL', '0811', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '26.4B', 153.33, -1.08, 6.58, 5.18],
+    ['THCCL', '0804', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '35.9B', 72.01, 4.3, 4.89, 0],
+    ['TREET', '0810', 'ALLSHR,KMI30,KMIALLSHR', '8.3B', 22.29, 0.54, 7.77, 0],
+    ['TRG', '0828', 'ALLSHR,JSMFI,KSE100,KSE100PR', '29.3B', 53.68, 2.17, null, 0],
+    ['UBL', '0807', 'ALLSHR,BKTI,JSGBKTI,KSE100,KSE100PR,KSE30,NBPPGI,NITPGI,PSXDIV20,UPP9', '1.0T', 407.85, 2.16, 7.06, 7.6],
+    ['UPFL', '0810', 'ALLSHR,KMIALLSHR,KSE100,KSE100PR', '163.6B', 25680.5, -2.64, 21.24, 4.73],
+    ['WAFI', '0821', 'ALLSHR,KMIALLSHR', '32.3B', 150.98, 0.22, 8.53, 3.63]
+  ].map(mk);
+
+  var stocks = SAMPLE, meta = { kind: 'sample', date: '' }, sel = {}, names = {};
+  try { names = JSON.parse(localStorage.getItem(NKEY) || '{}') || {}; } catch (e) { names = {}; }
+
+  function secName(code) {
+    if (names[code]) return names[code];
+    if (SECTOR_DEFAULT[code]) return SECTOR_DEFAULT[code];
+    if (!code) return 'Unclassified';
+    return /^\d+$/.test(code) ? 'Sector ' + code : code;
+  }
+  function money(v) {
+    if (!(v > 0)) return '—';
+    if (v >= 1e12) return (v / 1e12).toFixed(2) + 'T';
+    if (v >= 1e9) return (v / 1e9).toFixed(1) + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(0) + 'M';
+    return (v / 1e3).toFixed(0) + 'K';
+  }
+  function sizeOf(m) { return m >= 1e11 ? 'large' : (m >= 1e10 ? 'mid' : (m >= 1e9 ? 'small' : 'micro')); }
+  function today() { return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+  function parseScreener(text) {
+    var lines = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!lines.length) return { err: 'Paste the table from the PSX screener first.' };
+    var rows = lines.map(function (l) {
+      return (l.indexOf('\t') >= 0 ? l.split('\t') : l.split(/\s{2,}/)).map(function (c) { return c.trim(); });
+    });
+    var col = { symbol: 0, sector: 1, listed: 2, mcap: 3, price: 4, chg: 5, pe: 7, dy: 8 };
+    var h = -1;
+    for (var i = 0; i < Math.min(rows.length, 5); i++) {
+      if (rows[i].some(function (c) { return /^symbol/i.test(c); })) { h = i; break; }
+    }
+    if (h >= 0) {
+      var rx = { symbol: /^symbol/i, sector: /^sector/i, listed: /listed/i, mcap: /market\s*cap/i, price: /^price/i, chg: /^change/i, pe: /^p\s*\/?\s*e/i, dy: /div/i };
+      Object.keys(rx).forEach(function (k) {
+        var j = rows[h].findIndex(function (c) { return rx[k].test(c); });
+        if (j >= 0) col[k] = j;
+      });
+      rows = rows.slice(h + 1);
+    }
+    var out = [], skipped = 0;
+    rows.forEach(function (r) {
+      if (r.length < 3) { skipped++; return; }
+      var tok = (r[col.symbol] || '').split(/\s+/);
+      var sym = (tok[0] || '').toUpperCase();
+      if (!/^[A-Z0-9]{1,12}$/.test(sym)) { skipped++; return; }
+      var pe = pnum(r[col.pe]);
+      out.push({
+        sym: sym,
+        flags: tok.slice(1).join(' ').replace(/[()]/g, ''),
+        sector: (r[col.sector] || '').trim(),
+        idx: (r[col.listed] || '').split(/[,\s]+/).map(function (s) { return s.toUpperCase(); }).filter(function (s) { return s && s !== '-'; }),
+        mcap: parseMcap(r[col.mcap]),
+        price: pnum(r[col.price]),
+        chg: pnum(r[col.chg]),
+        pe: pe > 0 ? pe : null,
+        dy: pnum(r[col.dy])
+      });
+    });
+    if (out.length < 5) return { err: 'Could not read the table. Copy everything from the SYMBOL heading to the last row, then paste it again.' };
+    return { stocks: out, skipped: skipped };
+  }
+
+  function buildSectorEditor() {
+    var codes = {};
+    stocks.forEach(function (s) { if (/^\d{3,4}$/.test(s.sector)) (codes[s.sector] = codes[s.sector] || []).push(s.sym); });
+    var keys = Object.keys(codes).sort(), box = $('fsecedit');
+    if (!keys.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<div class="lab">Sector names</div><p class="hint">PSX lists sectors as codes. These names were matched from known stocks. Correct any that look wrong and the change is remembered.</p><div class="secgrid">' +
+      keys.map(function (k) {
+        return '<div class="secrow"><span class="code">' + esc(k) + '</span><input type="text" data-c="' + esc(k) + '" aria-label="Name for sector ' + esc(k) + '" value="' + esc(secName(k)) + '"><span class="eg">' + esc(codes[k].slice(0, 3).join(', ')) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  function buildFilters() {
+    var counts = {}, secs = {};
+    stocks.forEach(function (s) {
+      s.idx.forEach(function (i) { counts[i] = (counts[i] || 0) + 1; });
+      secs[s.sector || ''] = (secs[s.sector || ''] || 0) + 1;
+    });
+    var order = MAIN.filter(function (i) { return counts[i]; }).concat(Object.keys(counts).filter(function (i) { return MAIN.indexOf(i) < 0; }).sort());
+    Object.keys(sel).forEach(function (i) { if (!counts[i]) delete sel[i]; });
+    $('fidx').innerHTML = order.map(function (i) {
+      return '<button type="button" class="chip" data-i="' + esc(i) + '" aria-pressed="' + (sel[i] ? 'true' : 'false') + '">' + esc(IDX_NAMES[i] || i) + ' <small>' + counts[i] + '</small></button>';
+    }).join('');
+    var cur = $('fsec').value, keys = Object.keys(secs).sort(function (a, b) { return secName(a).localeCompare(secName(b)); });
+    $('fsec').innerHTML = '<option value="*">All sectors</option>' + keys.map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(secName(k)) + ' (' + secs[k] + ')</option>';
+    }).join('');
+    $('fsec').value = keys.indexOf(cur) >= 0 ? cur : '*';
+    buildSectorEditor();
+  }
+
+  function render() {
+    var q = $('fq').value.trim().toUpperCase(), sec = $('fsec').value, size = $('fsize').value, hide = $('fhide').checked, sort = $('fsort').value;
+    var picked = Object.keys(sel).filter(function (k) { return sel[k]; });
+    var list = stocks.filter(function (s) {
+      if (hide && !(s.mcap > 0)) return false;
+      if (q && s.sym.indexOf(q) < 0) return false;
+      if (sec !== '*' && s.sector !== sec) return false;
+      if (size !== '*' && sizeOf(s.mcap) !== size) return false;
+      return picked.every(function (i) { return s.idx.indexOf(i) >= 0; });
+    });
+    var big = 1e18;
+    var key = {
+      mcap: function (s) { return -s.mcap; },
+      sym: function (s) { return s.sym; },
+      pe: function (s) { return s.pe > 0 ? s.pe : big; },
+      dy: function (s) { return s.dy > 0 ? -s.dy : big; },
+      chg: function (s) { return s.chg == null ? big : -s.chg; }
+    }[sort];
+    list.sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : (x > y ? 1 : 0); });
+    var show = list.slice(0, 200);
+    $('fbody').innerHTML = show.map(function (s) {
+      var tags = TAGS.filter(function (t) { return s.idx.indexOf(t[0]) >= 0; }).map(function (t) { return '<span class="tg">' + t[1] + '</span>'; }).join('');
+      var chg = s.chg == null ? '' : '<small class="' + (s.chg >= 0 ? 'up' : 'dn') + '">' + (s.chg >= 0 ? '+' : '') + fmt(s.chg) + '%</small>';
+      return '<tr><td><button type="button" class="symbtn" data-s="' + esc(s.sym) + '" title="Use this symbol below">' + esc(s.sym) + '</button>' + (s.flags ? ' <small class="fl">' + esc(s.flags) + '</small>' : '') + '</td>' +
+        '<td>' + esc(secName(s.sector)) + '</td><td>' + tags + '</td><td class="n">' + money(s.mcap) + '</td>' +
+        '<td class="n">' + (s.pe > 0 ? fmt(s.pe, 1) : '—') + '</td><td class="n">' + (s.dy > 0 ? fmt(s.dy) + '%' : '—') + '</td>' +
+        '<td class="n">' + (s.price > 0 ? fmt(s.price) : '—') + chg + '</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="empty">No stocks match these filters. Remove one to widen the list.</td></tr>';
+    $('fcount').textContent = list.length + ' of ' + stocks.length + ' stocks' + (list.length > 200 ? ' (showing the first 200)' : '');
+    $('fmeta').textContent = meta.kind === 'sample'
+      ? 'This is a sample of ' + stocks.length + ' stocks read from the PSX screener on 25 Nov 2026. Open "Refresh the list from PSX" below and paste the full table to filter every listed stock.'
+      : 'Built from the PSX screener table you pasted on ' + meta.date + ' (' + stocks.length + ' stocks). Index membership changes when PSX re-composes an index, so refresh after each announcement.';
+  }
+
+  function useSymbol(sym) {
+    $('sym').value = sym;
+    if (isExample) {
+      isExample = false; $('data').value = ''; $('out').hidden = true; $('exnote').hidden = true;
+    }
+    $('fnote').textContent = sym + ' is selected. Paste its daily closing prices in the box below and press Get signal.';
+    $('inpanel').scrollIntoView({ block: 'start' });
+    $('data').focus({ preventScroll: true });
+  }
+
+  function useStocks(list, kind) {
+    stocks = list; meta = { kind: kind, date: kind === 'pasted' ? today() : '' }; sel = {};
+    $('fq').value = '';
+    buildFilters(); render();
+  }
+
+  $('fidx').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.chip') : null;
+    if (!b) return;
+    var i = b.getAttribute('data-i');
+    sel[i] = !sel[i];
+    b.setAttribute('aria-pressed', sel[i] ? 'true' : 'false');
+    render();
+  });
+  $('fbody').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.symbtn') : null;
+    if (b) useSymbol(b.getAttribute('data-s'));
+  });
+  $('fq').addEventListener('input', render);
+  ['fsec', 'fsize', 'fsort', 'fhide'].forEach(function (id) { $(id).addEventListener('change', render); });
+  $('fsecedit').addEventListener('change', function (e) {
+    var c = e.target.getAttribute && e.target.getAttribute('data-c');
+    if (!c) return;
+    var v = e.target.value.trim();
+    if (v) names[c] = v; else delete names[c];
+    try { localStorage.setItem(NKEY, JSON.stringify(names)); } catch (er) {}
+    buildFilters(); render();
+  });
+  $('fbuild').addEventListener('click', function () {
+    var ferr = $('ferr'), fok = $('fok');
+    ferr.hidden = true; fok.hidden = true;
+    var p = parseScreener($('fpaste').value);
+    if (p.err) { ferr.textContent = p.err; ferr.hidden = false; return; }
+    useStocks(p.stocks, 'pasted');
+    try { localStorage.setItem(SKEY, JSON.stringify({ date: meta.date, stocks: p.stocks })); } catch (e) {}
+    fok.textContent = 'Loaded ' + p.stocks.length + ' stocks' + (p.skipped ? ' (' + p.skipped + ' lines skipped)' : '') + '. The filters above are ready.';
+    fok.hidden = false;
+  });
+  $('freset').addEventListener('click', function () {
+    try { localStorage.removeItem(SKEY); } catch (e) {}
+    $('ferr').hidden = true; $('fok').hidden = true;
+    useStocks(SAMPLE, 'sample');
+  });
+
+  try {
+    var savedList = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    if (savedList && savedList.stocks && savedList.stocks.length >= 5) { stocks = savedList.stocks; meta = { kind: 'pasted', date: savedList.date || '' }; }
+  } catch (e) {}
+  buildFilters();
+  render();
+
+  $('go').addEventListener('click', function () { isExample = false; analyze(); });
+  $('ex').addEventListener('click', loadExample);
+  $('clr').addEventListener('click', function () {
+    isExample = false; $('data').value = ''; $('out').hidden = true; $('exnote').hidden = true; showErr('');
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    $('data').focus();
+  });
+  $('file').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      $('data').value = String(rd.result);
+      var nm = f.name.replace(/\.[^.]*$/, '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '').slice(0, 12);
+      if (nm && $('sym').value === 'SAMPLE') $('sym').value = nm;
+      isExample = false; analyze();
+    };
+    rd.onerror = function () { showErr('That file could not be read. Try pasting the prices instead.'); };
+    rd.readAsText(f);
+  });
+  $('data').addEventListener('input', function () { isExample = false; });
+
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (saved && saved.data) {
+    $('sym').value = saved.sym || ''; $('order').value = saved.order || 'oldest'; $('data').value = saved.data;
+    analyze();
+  } else {
+    loadExample();
+  }
+})();
+</script>
+
+</body></html>

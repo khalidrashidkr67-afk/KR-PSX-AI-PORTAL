@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KR AI PSX Portal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8; --surface: #ffffff; --fg: #12171e; --muted: #566170; --line: #dde2e8;
+  --accent: #1b5cf0; --accent-fg: #ffffff;
+  --buy: #0c7d48; --sell: #c0332a; --hold: #a86a0a;
+  --buy-bg: #e1f4ea; --sell-bg: #fbe6e4; --hold-bg: #faefd9;
+  --c-sma20: #d97f00; --c-sma50: #7447d8;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1217; --surface: #161b22; --fg: #e7eaef; --muted: #98a3b1; --line: #29313b;
+    --accent: #7399ff; --accent-fg: #0b1220;
+    --buy: #3ecf8e; --sell: #ff7b6f; --hold: #e8b24a;
+    --buy-bg: #11321f; --sell-bg: #3a1b18; --hold-bg: #382a10;
+    --c-sma20: #f0a93a; --c-sma50: #a98cff;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding: 24px 16px 40px;
+}
+.wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.15; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 10px; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 64ch; margin-top: 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 160px; }
+label, .lab { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+input[type="text"], input[type="number"], select {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 9px 10px; width: 100%; min-width: 0;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; font-weight: 600; font-size: 0.9rem; border-radius: 6px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.hint { font-size: 0.82rem; color: var(--muted); }
+.err { color: var(--sell); font-weight: 500; font-size: 0.9rem; }
+.searchrow { display: flex; gap: 10px; flex-wrap: wrap; }
+.searchrow input { flex: 1 1 220px; font-size: 1.05rem; padding: 12px; text-transform: uppercase; }
+.searchrow input::placeholder { text-transform: none; }
+.status { font-size: 0.82rem; color: var(--muted); }
+
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+.sig { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; letter-spacing: 0.02em; line-height: 1; padding: 16px 22px; border-radius: 8px; text-align: center; min-width: 150px; }
+.sig.buy { background: var(--buy-bg); color: var(--buy); }
+.sig.sell { background: var(--sell-bg); color: var(--sell); }
+.sig.hold { background: var(--hold-bg); color: var(--hold); }
+.sig.none { background: var(--bg); color: var(--muted); font-size: 1.4rem; }
+.vmeta { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.vtitle { font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; }
+.vtitle b { font-weight: 700; }
+.meter { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--sell), var(--hold) 50%, var(--buy)); opacity: 0.85; }
+.meter i { position: absolute; top: -4px; width: 4px; height: 18px; background: var(--fg); border-radius: 2px; transform: translateX(-2px); }
+.scale { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); min-width: 0; }
+.stat .v { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 0.78rem; color: var(--muted); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+
+.chartbox { overflow-x: auto; }
+.chartbox svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.ax { fill: var(--muted); font: 13px var(--font-body); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+.legend span::before { content: ''; display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--k); border-radius: 2px; }
+
+ul.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ul.reasons li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; }
+.tag { display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 4px; padding: 3px 6px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag.up { background: var(--buy-bg); color: var(--buy); }
+.tag.dn { background: var(--sell-bg); color: var(--sell); }
+.tag.fl { background: var(--hold-bg); color: var(--hold); }
+.tg { display: inline-block; font-size: 0.66rem; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); margin: 0 4px 2px 0; white-space: nowrap; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { font-size: 0.82rem; padding: 6px 12px; border-radius: 999px; background: var(--bg); font-weight: 500; }
+.chip small { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: 0.85; }
+.chk { display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 0.85rem; font-weight: 500; color: var(--fg); }
+.count { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tablebox { overflow: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 520px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.86rem; min-width: 760px; }
+th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; z-index: 1; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.symbtn { padding: 3px 9px; font-size: 0.82rem; border-radius: 5px; font-family: var(--font-display); }
+td small { display: block; color: var(--muted); }
+td small.up { color: var(--buy); }
+td small.dn { color: var(--sell); }
+.empty { text-align: center; color: var(--muted); padding: 22px; }
+table.mini { min-width: 0; font-size: 0.85rem; }
+table.mini th { position: static; }
+.calc { display: flex; flex-direction: column; gap: 12px; }
+.out { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.foot { font-size: 0.8rem; color: var(--muted); max-width: 72ch; }
+@media (max-width: 560px) {
+  .verdict { grid-template-columns: 1fr; }
+  .sig { font-size: 2.2rem; }
+  ul.reasons li { grid-template-columns: 1fr; gap: 4px; }
+  ul.reasons .tag { justify-self: start; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>KR AI PSX Portal</h1>
+    <p class="lede">Type a PSX symbol to get a Buy, Hold or Sell reading from the 50-day trend, MACD and RSI, together with how that signal has worked on the same stock before.</p>
+    <p class="status" id="status">Loading data...</p>
+  </header>
+
+  <section class="panel" aria-labelledby="s-h">
+    <h2 id="s-h">Check a stock</h2>
+    <form class="searchrow" id="sform" autocomplete="off">
+      <input type="text" id="q1" list="symlist" placeholder="Symbol, for example HUBC" maxlength="40" aria-label="Stock symbol" spellcheck="false">
+      <datalist id="symlist"></datalist>
+      <button class="primary" type="submit">Get signal</button>
+    </form>
+    <p class="err" id="serr" role="alert" hidden></p>
+  </section>
+
+  <p class="panel err" id="empty" hidden></p>
+
+  <section id="detail" class="wrap" hidden>
+    <div class="panel">
+      <h2 id="dname"></h2>
+      <p class="hint" id="dsub"></p>
+      <div id="dtags"></div>
+    </div>
+
+    <div class="panel verdict" aria-live="polite">
+      <div class="sig" id="dsig"></div>
+      <div class="vmeta">
+        <div class="vtitle" id="dtitle"></div>
+        <div id="dmeter">
+          <div class="meter" role="img" aria-label="Signal strength meter"><i id="dmk"></i></div>
+          <div class="scale"><span>Strong sell</span><span>Hold</span><span>Strong buy</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats" id="dstats"></div>
+
+    <div class="panel" id="dwhywrap">
+      <h2>Why this signal</h2>
+      <ul class="reasons" id="dwhy"></ul>
+    </div>
+
+    <div class="two">
+      <div class="panel">
+        <h2>How past signals did on this stock</h2>
+        <div id="dbt"></div>
+      </div>
+      <div class="panel">
+        <h2>Stop-loss and position size</h2>
+        <div class="calc" id="dcalc">
+          <p class="hint" id="dstopnote"></p>
+          <div class="row">
+            <div class="field"><label for="cap">Your money (Rs)</label><input type="number" id="cap" value="1000000" min="0" step="10000"></div>
+            <div class="field"><label for="rsk">Risk per trade (%)</label><input type="number" id="rsk" value="1" min="0.1" max="10" step="0.1"></div>
+          </div>
+          <div class="out" id="dout"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="dpwrap">
+      <h2>Price and moving averages</h2>
+      <div class="legend"><span style="--k:var(--fg)">Close</span><span style="--k:var(--c-sma20)">20-day average</span><span style="--k:var(--c-sma50)">50-day average</span></div>
+      <div class="chartbox" id="dpc"></div>
+    </div>
+    <div class="panel" id="drwrap">
+      <h2>RSI (14 days)</h2>
+      <div class="chartbox" id="drc"></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="l-h">
+    <h2 id="l-h">Ranked list</h2>
+    <div class="form">
+      <div class="row">
+        <div class="field"><label for="fsig">Signal</label>
+          <select id="fsig">
+            <option value="BUY">Buy</option>
+            <option value="SELL">Sell</option>
+            <option value="HOLD">Hold</option>
+            <option value="ALL">All stocks</option>
+          </select></div>
+        <div class="field"><label for="fq">Symbol or name</label><input type="text" id="fq" placeholder="e.g. HUBC" maxlength="40" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label for="fsec">Sector</label><select id="fsec"></select></div>
+        <div class="field"><label for="fsize">Company size</label>
+          <select id="fsize">
+            <option value="*">All sizes</option>
+            <option value="large">Large (Rs 100B and above)</option>
+            <option value="mid">Mid (Rs 10B to 100B)</option>
+            <option value="small">Small (Rs 1B to 10B)</option>
+            <option value="micro">Micro (under Rs 1B)</option>
+          </select></div>
+        <div class="field"><label for="fsort">Sort by</label>
+          <select id="fsort">
+            <option value="score_desc">Score, highest first</option>
+            <option value="score_asc">Score, lowest first</option>
+            <option value="mcap">Market cap, largest first</option>
+            <option value="rsi">RSI, lowest first</option>
+            <option value="dy">Dividend yield, highest first</option>
+          </select></div>
+      </div>
+      <div id="idxwrap">
+        <div class="lab" id="fidx-l">Index (a stock must be in every index you pick)</div>
+        <div class="chips" id="fidx" role="group" aria-labelledby="fidx-l"></div>
+      </div>
+      <label class="chk" for="fedge"><input type="checkbox" id="fedge"> Only stocks where past signals beat a random day</label>
+      <div class="count" id="fcount" aria-live="polite"></div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Symbol</th><th>Signal</th><th class="n">Score</th><th>Sector</th><th>Index</th><th class="n">Market cap (Rs)</th><th class="n">RSI</th><th>Past record</th><th class="n">Price (Rs)</th></tr></thead>
+          <tbody id="fbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">Signals use past prices only. They cannot see news, results, dividends or what the market does tomorrow, and no signal is right every time. "Past record" counts how often the price was higher (for Buy) or lower (for Sell) 10 trading days after earlier signals on the same stock, compared with any random day. Windows overlap, so treat it as a rough guide. KMI and other index membership comes from the PSX screener and changes when PSX re-composes an index; confirm Shariah status with PSX or a Shariah advisor before investing. This is a study aid and not investment advice.</p>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var DATA = null, BY = {}, PRICES = null, pricesState = 0, sel = {}, cur = null;
+  var IDX_NAMES = { KMIALLSHR: 'KMI All Shares', KSE100: 'KSE-100', KSE30: 'KSE-30', KMI30: 'KMI-30', ALLSHR: 'All Shares', KSE100PR: 'KSE-100 PR', PSXDIV20: 'PSX Div 20', MII30: 'MII-30' };
+  var MAIN = ['KMIALLSHR', 'KSE100', 'KSE30', 'KMI30', 'ALLSHR'];
+  var TAGS = [['KMIALLSHR', 'KMI'], ['KSE100', 'KSE-100'], ['KSE30', 'KSE-30'], ['KMI30', 'KMI-30']];
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(v, d) { return v.toLocaleString('en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+  function money(v) {
+    if (!(v > 0)) return '—';
+    if (v >= 1e12) return (v / 1e12).toFixed(2) + 'T';
+    if (v >= 1e9) return (v / 1e9).toFixed(1) + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(0) + 'M';
+    return (v / 1e3).toFixed(0) + 'K';
+  }
+  function sizeOf(m) { return m >= 1e11 ? 'large' : (m >= 1e10 ? 'mid' : (m >= 1e9 ? 'small' : 'micro')); }
+  function tagFor(sig) { return sig === 'BUY' ? 'up' : (sig === 'SELL' ? 'dn' : 'fl'); }
+
+  /* ---------- chart maths (display only; scores come from the data file) ---------- */
+  function sma(a, n) {
+    var o = new Array(a.length).fill(null), s = 0;
+    for (var i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; }
+    return o;
+  }
+  function rsi(a, n) {
+    var o = new Array(a.length).fill(null);
+    if (a.length <= n) return o;
+    var g = 0, l = 0, i, d;
+    for (i = 1; i <= n; i++) { d = a[i] - a[i - 1]; if (d >= 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    o[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    for (i = n + 1; i < a.length; i++) {
+      d = a[i] - a[i - 1];
+      g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
+      l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
+      o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return o;
+  }
+  function line(arr, off, x, y) {
+    var d = '', pen = false;
+    for (var i = off; i < arr.length; i++) {
+      if (arr[i] == null) { pen = false; continue; }
+      d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(arr[i]).toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+  function priceChart(c, lastDate, s20, s50) {
+    var N = Math.min(c.length, 120), off = c.length - N, W = 720, H = 280, L = 62, R = 14, T = 12, B = 30, i;
+    var vals = [];
+    for (i = off; i < c.length; i++) { vals.push(c[i]); if (s20[i] != null) vals.push(s20[i]); if (s50[i] != null) vals.push(s50[i]); }
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pd = (hi - lo) * 0.06 || 1;
+    lo -= pd; hi += pd;
+    var x = function (i) { return L + (i - off) * (W - L - R) / Math.max(N - 1, 1); };
+    var y = function (v) { return T + (hi - v) * (H - T - B) / (hi - lo); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Price chart with 20 and 50 day averages">';
+    for (var k = 0; k <= 4; k++) {
+      var v = lo + (hi - lo) * k / 4, yy = y(v).toFixed(1);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"/>';
+      s += '<text class="ax" x="' + (L - 8) + '" y="' + (+yy + 4) + '" text-anchor="end">' + fmt(v, hi - lo > 20 ? 0 : 1) + '</text>';
+    }
+    s += '<path d="' + line(s50, off, x, y) + '" fill="none" stroke="var(--c-sma50)" stroke-width="2"/>';
+    s += '<path d="' + line(s20, off, x, y) + '" fill="none" stroke="var(--c-sma20)" stroke-width="2"/>';
+    s += '<path d="' + line(c, off, x, y) + '" fill="none" stroke="var(--fg)" stroke-width="2.2" stroke-linejoin="round"/>';
+    var last = c.length - 1;
+    s += '<circle cx="' + x(last).toFixed(1) + '" cy="' + y(c[last]).toFixed(1) + '" r="4.5" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>';
+    s += '<text class="ax" x="' + L + '" y="' + (H - 8) + '">' + (N - 1) + ' trading days earlier</text>';
+    s += '<text class="ax" x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(lastDate || 'latest') + '</text></svg>';
+    return s;
+  }
+  function rsiChart(r) {
+    var N = Math.min(r.length, 120), off = r.length - N, W = 720, H = 150, L = 62, R = 14, T = 10, B = 10;
+    var x = function (i) { return L + (i - off) * (W - L - R) / Math.max(N - 1, 1); };
+    var y = function (v) { return T + (100 - v) * (H - T - B) / 100; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="RSI chart">';
+    s += '<rect x="' + L + '" y="' + y(100).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y(70) - y(100)).toFixed(1) + '" fill="var(--sell-bg)"/>';
+    s += '<rect x="' + L + '" y="' + y(30).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y(0) - y(30)).toFixed(1) + '" fill="var(--buy-bg)"/>';
+    [30, 50, 70].forEach(function (v) {
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="var(--line)"/>';
+      s += '<text class="ax" x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + '</text>';
+    });
+    s += '<path d="' + line(r, off, x, y) + '" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>';
+    var last = r.length - 1;
+    if (r[last] != null) s += '<circle cx="' + x(last).toFixed(1) + '" cy="' + y(r[last]).toFixed(1) + '" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>';
+    return s + '</svg>';
+  }
+
+  /* ---------- stock detail ---------- */
+  function ensurePrices() {
+    if (PRICES) return Promise.resolve(PRICES);
+    if (pricesState === 2) return Promise.resolve(null);
+    return fetch('data/prices.json', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (p) { PRICES = p; return p; }).catch(function () { pricesState = 2; return null; });
+  }
+
+  function btHtml(s) {
+    var b = s.bt;
+    if (!b || b.base == null) return '<p class="hint">There is not enough history on this stock for a back-test.</p>';
+    var years = (b.days / 250).toFixed(1);
+    function row(name, side, word) {
+      if (!side || !side.n) return '<tr><td>' + name + '</td><td class="n">0</td><td class="n">—</td><td class="n">—</td></tr>';
+      return '<tr><td>' + name + '</td><td class="n">' + side.n + '</td><td class="n">' + side.hit + '%</td><td class="n">' + (side.avg >= 0 ? '+' : '') + side.avg + '%</td></tr>';
+    }
+    var verdict = '';
+    if (s.edge === 'edge') verdict = '<span class="tag up">Edge seen</span> Past ' + esc(s.signal) + ' signals on this stock did better than a random day. That is encouraging, not a promise.';
+    else if (s.edge === 'none') verdict = '<span class="tag fl">No clear edge</span> Past ' + esc(s.signal) + ' signals on this stock did no better than a random day, so give this signal little weight.';
+    else if (s.edge === 'few') verdict = '<span class="tag fl">Too few</span> Fewer than 20 past ' + esc(s.signal) + ' days, which is too few to judge.';
+    else verdict = '<span class="hint">The current signal is Hold, so there is no record to compare.</span>';
+    return '<p class="hint">About ' + years + ' years of daily prices. After each past signal day, this looks ' + DATA.horizon + ' trading days ahead.</p>' +
+      '<table class="mini"><thead><tr><th>Past signal</th><th class="n">Days</th><th class="n">Right</th><th class="n">Average move</th></tr></thead><tbody>' +
+      row('Buy (price higher)', b.buy) + row('Sell (price lower)', b.sell) +
+      '<tr><td>Any random day</td><td class="n">' + b.days + '</td><td class="n">' + b.base + '% up</td><td class="n">—</td></tr></tbody></table>' +
+      '<p style="margin-top:10px">' + verdict + '</p>';
+  }
+
+  function calc() {
+    var s = cur, out = $('dout');
+    if (!s || !s.stop) { out.textContent = ''; return; }
+    var cap = parseFloat($('cap').value), rk = parseFloat($('rsk').value);
+    if (!(cap > 0) || !(rk > 0)) { out.textContent = 'Enter your money and a risk percentage above zero.'; return; }
+    if (s.signal === 'SELL') { out.textContent = 'The signal is Sell, so this tool suggests no new purchase.'; return; }
+    var perShare = s.last - s.stop;
+    if (!(perShare > 0)) { out.textContent = 'The stop-loss is too close to the price to size a position.'; return; }
+    var riskRs = cap * rk / 100, shares = Math.floor(riskRs / perShare), val = shares * s.last, pct = val / cap * 100;
+    out.innerHTML = 'Buy up to <b>' + fmt(shares, 0) + '</b> shares (about Rs ' + fmt(val, 0) + ', ' + pct.toFixed(1) + '% of your money). If the price falls to the stop-loss, you lose about Rs ' + fmt(riskRs, 0) + '.' +
+      (pct > 25 ? ' That is a large share of your money in one stock. Consider a smaller risk percentage.' : '');
+  }
+
+  function showDetail(s) {
+    cur = s;
+    $('detail').hidden = false;
+    $('dname').textContent = s.sym + (s.name ? ' · ' + s.name : '');
+    $('dsub').textContent = [s.sector, s.date ? 'last close ' + s.date : ''].filter(Boolean).join(' · ') + (s.flags ? ' · ' + s.flags : '');
+    $('dtags').innerHTML = (s.idx || []).map(function (i) { return '<span class="tg">' + esc(IDX_NAMES[i] || i) + '</span>'; }).join('');
+    var sig = $('dsig');
+    if (!s.signal) {
+      sig.textContent = s.stale ? 'No recent trades' : 'No signal';
+      sig.className = 'sig none';
+      $('dtitle').innerHTML = '<b>' + esc(s.sym) + '</b>: ' + (s.stale ? 'the last price is more than 10 days old.' : 'only ' + (s.bars || 0) + ' days of prices, and at least 60 are needed.');
+      $('dmeter').hidden = true; $('dwhywrap').hidden = true;
+      $('dstats').innerHTML = ''; $('dbt').innerHTML = ''; $('dout').textContent = ''; $('dstopnote').textContent = '';
+      $('dpwrap').hidden = true; $('drwrap').hidden = true;
+      return;
+    }
+    $('dmeter').hidden = false; $('dwhywrap').hidden = false;
+    sig.textContent = s.signal; sig.className = 'sig ' + s.signal.toLowerCase();
+    var word = s.score >= 4 ? 'Strong buy reading' : s.score >= 2 ? 'Buy reading' : s.score <= -4 ? 'Strong sell reading' : s.score <= -2 ? 'Sell reading' : 'Mixed readings, so hold';
+    $('dtitle').innerHTML = '<b>' + esc(s.sym) + '</b>: ' + word + ' (score ' + (s.score > 0 ? '+' : '') + s.score + ' of 5)';
+    $('dmk').style.left = (Math.max(-5, Math.min(5, s.score)) + 5) / 10 * 100 + '%';
+    var chg = s.chg == null ? '' : (s.chg >= 0 ? '+' : '') + fmt(s.chg) + '% today';
+    var stats = [
+      ['Last close', 'Rs ' + fmt(s.last), chg],
+      ['RSI (14)', fmt(s.rsi, 1), s.rsi < 30 ? 'Oversold' : s.rsi > 70 ? 'Overbought' : 'Neutral range'],
+      ['MACD gap', (s.hist >= 0 ? '+' : '') + fmt(s.hist, 2), s.hist >= 0 ? 'Above signal line' : 'Below signal line'],
+      ['20-day average', 'Rs ' + fmt(s.s20), 'Short trend'],
+      ['50-day average', s.s50 == null ? 'n/a' : 'Rs ' + fmt(s.s50), 'Medium trend'],
+      ['P/E', s.pe > 0 ? fmt(s.pe, 1) : '—', 'Dividend yield ' + (s.dy > 0 ? fmt(s.dy) + '%' : '—')],
+      ['Market cap', money(s.mcap) === '—' ? '—' : 'Rs ' + money(s.mcap), sizeOf(s.mcap) + ' company']
+    ];
+    $('dstats').innerHTML = stats.map(function (t) {
+      return '<div class="stat"><div class="lab">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="s">' + esc(t[2]) + '</div></div>';
+    }).join('');
+    var ul = $('dwhy'); ul.innerHTML = '';
+    (s.why || []).forEach(function (w) {
+      var li = document.createElement('li'), tag = document.createElement('span'), tx = document.createElement('span');
+      tag.className = 'tag ' + (w.p > 0 ? 'up' : w.p < 0 ? 'dn' : 'fl');
+      tag.textContent = w.p > 0 ? 'Bullish +' + w.p : w.p < 0 ? 'Bearish ' + w.p : 'Neutral 0';
+      tx.textContent = w.t;
+      li.appendChild(tag); li.appendChild(tx); ul.appendChild(li);
+    });
+    $('dbt').innerHTML = btHtml(s);
+    $('dstopnote').textContent = 'Suggested stop-loss: Rs ' + fmt(s.stop) + ', about ' + s.risk_pct + '% below the last close. It is set at two times the stock\'s recent average daily move, so normal wiggles should not trigger it.';
+    calc();
+    ensurePrices().then(function (p) {
+      if (cur !== s) return;
+      var rec = p && p[s.sym];
+      if (!rec || rec.c.length < 20) { $('dpwrap').hidden = true; $('drwrap').hidden = true; return; }
+      $('dpwrap').hidden = false; $('drwrap').hidden = false;
+      $('dpc').innerHTML = priceChart(rec.c, rec.d, sma(rec.c, 20), sma(rec.c, 50));
+      $('drc').innerHTML = rsiChart(rsi(rec.c, 14));
+    });
+  }
+
+  function openSym(raw, scroll) {
+    var q = (raw || '').trim().toUpperCase(), err = $('serr');
+    err.hidden = true;
+    if (!q) return;
+    var s = BY[q];
+    if (!s) {
+      var hits = DATA.stocks.filter(function (x) { return x.sym.indexOf(q) === 0 || (x.name && x.name.toUpperCase().indexOf(q) >= 0); });
+      if (hits.length === 1) s = hits[0];
+      else {
+        err.textContent = hits.length ? 'Several stocks match "' + q + '". Pick one from the suggestions, for example ' + hits.slice(0, 4).map(function (x) { return x.sym; }).join(', ') + '.' : '"' + q + '" was not found. Check the symbol.';
+        err.hidden = false; return;
+      }
+    }
+    $('q1').value = s.sym;
+    try { history.replaceState(null, '', '#' + s.sym); } catch (e) {}
+    showDetail(s);
+    if (scroll) $('detail').scrollIntoView({ block: 'start' });
+  }
+
+  /* ---------- ranked list ---------- */
+  function buildFilters() {
+    var counts = {}, secs = {};
+    DATA.stocks.forEach(function (s) {
+      (s.idx || []).forEach(function (i) { counts[i] = (counts[i] || 0) + 1; });
+      secs[s.sector || ''] = (secs[s.sector || ''] || 0) + 1;
+    });
+    var order = MAIN.filter(function (i) { return counts[i]; }).concat(Object.keys(counts).filter(function (i) { return MAIN.indexOf(i) < 0; }).sort());
+    $('idxwrap').hidden = !order.length;
+    $('fidx').innerHTML = order.map(function (i) {
+      return '<button type="button" class="chip" data-i="' + esc(i) + '" aria-pressed="false">' + esc(IDX_NAMES[i] || i) + ' <small>' + counts[i] + '</small></button>';
+    }).join('');
+    var keys = Object.keys(secs).sort(function (a, b) { return (a || 'zzz').localeCompare(b || 'zzz'); });
+    $('fsec').innerHTML = '<option value="*">All sectors</option>' + keys.map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(k || 'Unclassified') + ' (' + secs[k] + ')</option>';
+    }).join('');
+  }
+
+  function renderList() {
+    var sig = $('fsig').value, q = $('fq').value.trim().toUpperCase(), sec = $('fsec').value, size = $('fsize').value, sort = $('fsort').value, edgeOnly = $('fedge').checked;
+    var picked = Object.keys(sel).filter(function (k) { return sel[k]; });
+    var list = DATA.stocks.filter(function (s) {
+      if (sig === 'ALL') { /* keep everything */ } else if (s.signal !== sig) return false;
+      if (q && s.sym.indexOf(q) < 0 && !(s.name && s.name.toUpperCase().indexOf(q) >= 0)) return false;
+      if (sec !== '*' && (s.sector || '') !== sec) return false;
+      if (size !== '*' && sizeOf(s.mcap) !== size) return false;
+      if (edgeOnly && s.edge !== 'edge') return false;
+      return picked.every(function (i) { return (s.idx || []).indexOf(i) >= 0; });
+    });
+    var big = 1e18;
+    var key = {
+      score_desc: function (s) { return s.score == null ? big : -s.score * 1e6 - (s.mcap || 0) / 1e12; },
+      score_asc: function (s) { return s.score == null ? big : s.score * 1e6 - (s.mcap || 0) / 1e12; },
+      mcap: function (s) { return -(s.mcap || 0); },
+      rsi: function (s) { return s.rsi == null ? big : s.rsi; },
+      dy: function (s) { return s.dy > 0 ? -s.dy : big; }
+    }[sort];
+    list.sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : (x > y ? 1 : 0); });
+    var show = list.slice(0, 250);
+    $('fbody').innerHTML = show.map(function (s) {
+      var tags = TAGS.filter(function (t) { return (s.idx || []).indexOf(t[0]) >= 0; }).map(function (t) { return '<span class="tg">' + t[1] + '</span>'; }).join('');
+      var sg = s.signal ? '<span class="tag ' + tagFor(s.signal) + '">' + s.signal + '</span>' : '<span class="hint">—</span>';
+      var rec = '—';
+      if (s.edge === 'edge') rec = '<span class="tag up">Edge seen</span>';
+      else if (s.edge === 'none') rec = '<span class="tag fl">No clear edge</span>';
+      else if (s.edge === 'few') rec = '<span class="hint">Too few signals</span>';
+      var chg = s.chg == null ? '' : '<small class="' + (s.chg >= 0 ? 'up' : 'dn') + '">' + (s.chg >= 0 ? '+' : '') + fmt(s.chg) + '%</small>';
+      var price = s.price > 0 ? s.price : s.last;
+      return '<tr><td><button type="button" class="symbtn" data-s="' + esc(s.sym) + '">' + esc(s.sym) + '</button>' + (s.name ? '<small>' + esc(s.name) + '</small>' : '') + '</td>' +
+        '<td>' + sg + '</td><td class="n">' + (s.score == null ? '—' : (s.score > 0 ? '+' : '') + s.score) + '</td>' +
+        '<td>' + esc(s.sector || '') + '</td><td>' + tags + '</td><td class="n">' + money(s.mcap) + '</td>' +
+        '<td class="n">' + (s.rsi == null ? '—' : fmt(s.rsi, 1)) + '</td><td>' + rec + '</td>' +
+        '<td class="n">' + (price > 0 ? fmt(price) : '—') + chg + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty">No stocks match these filters. Remove one to widen the list.</td></tr>';
+    $('fcount').textContent = list.length + ' of ' + DATA.stocks.length + ' stocks' + (list.length > 250 ? ' (showing the first 250)' : '');
+  }
+
+  /* ---------- start ---------- */
+  function init(d) {
+    DATA = d;
+    DATA.stocks.forEach(function (s) { BY[s.sym] = s; });
+    var when = d.asof ? 'Prices up to ' + d.asof : 'Prices';
+    var upd = d.updated ? new Date(d.updated) : null;
+    $('status').textContent = when + (upd && !isNaN(upd) ? '. Data refreshed ' + upd.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : '.') +
+      ' ' + d.count + ' stocks.' + (d.filters === false ? ' Index filters are unavailable in this update.' : '');
+    $('symlist').innerHTML = d.stocks.map(function (s) { return '<option value="' + esc(s.sym) + '">' + esc(s.name || '') + '</option>'; }).join('');
+    buildFilters();
+    renderList();
+    if (location.hash.length > 1) openSym(decodeURIComponent(location.hash.slice(1)), false);
+  }
+
+  function showEmpty() {
+    $('status').textContent = 'No data yet.';
+    var e = $('empty');
+    e.textContent = 'The data file has not been created yet. In your GitHub repository, open the Actions tab, choose "Update PSX data", press Run workflow, and reload this page when it turns green.';
+    e.hidden = false;
+  }
+
+  $('sform').addEventListener('submit', function (ev) { ev.preventDefault(); if (DATA) openSym($('q1').value, true); });
+  $('fidx').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.chip') : null;
+    if (!b) return;
+    var i = b.getAttribute('data-i');
+    sel[i] = !sel[i];
+    b.setAttribute('aria-pressed', sel[i] ? 'true' : 'false');
+    renderList();
+  });
+  $('fbody').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.symbtn') : null;
+    if (b) openSym(b.getAttribute('data-s'), true);
+  });
+  $('fq').addEventListener('input', function () { if (DATA) renderList(); });
+  ['fsig', 'fsec', 'fsize', 'fsort', 'fedge'].forEach(function (id) { $(id).addEventListener('change', function () { if (DATA) renderList(); }); });
+  $('cap').addEventListener('input', calc);
+  $('rsk').addEventListener('input', calc);
+
+  fetch('data/summary.json', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(init).catch(showEmpty);
+})();
+</script>
+</body>
+</html>
